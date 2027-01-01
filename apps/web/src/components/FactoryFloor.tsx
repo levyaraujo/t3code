@@ -3,7 +3,7 @@ import {
   threadRuntimeIsActive,
   type EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { useRouter } from "@tanstack/react-router";
+import { useRouter, useSearch } from "@tanstack/react-router";
 import { useState, type KeyboardEvent } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
@@ -196,11 +196,12 @@ export function FactoryFloor() {
   const router = useRouter();
   const newThread = useNewThreadHandler();
   const [settings, setSettings] = useState(readSettings);
-  const [selection, setSelection] = useState<{ kind: "project" | "station" | "thread"; key: string } | null>(null);
+  const { view, item } = useSearch({ from: "/_chat/factory" });
+  const selection = view && item ? { kind: view, key: item } : null;
   const [filter, setFilter] = useState("all");
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
   const [creatingProject, setCreatingProject] = useState(false);
-  const [task, setTask] = useState("");
+  const [taskDraft, setTaskDraft] = useState<{ key: string; text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
   const indexed = projects.map((project, index) => ({
@@ -213,15 +214,16 @@ export function FactoryFloor() {
   const visibleKeys = new Set(visibleProjects.map((project) => project.key));
   const visibleThreads = threads.filter((thread) => visibleKeys.has(projectKey(thread.environmentId, thread.projectId)));
   const project = selection?.kind === "project" ? indexed.find((item) => item.key === selection.key) : undefined;
+  const task = taskDraft !== null && taskDraft.key === project?.key ? taskDraft.text : "";
   const thread = selection?.kind === "thread" ? visibleThreads.find((item) => threadKey(item) === selection.key) : undefined;
   const station = selection?.kind === "station" ? STATIONS.find((item) => item.id === selection.key) : undefined;
   const profile = project ? settings.profiles[project.key] ?? EMPTY_PROFILE : EMPTY_PROFILE;
   const attention = visibleThreads.filter((item) => item.hasPendingApprovals || item.hasPendingUserInput);
   const active = visibleThreads.filter((item) => threadRuntimeIsActive(item.runtime));
   const select = (kind: "project" | "station" | "thread", key: string) => {
-    setSelection({ kind, key });
-    setEditing(false);
-    setTask("");
+    void router.navigate({ to: "/factory", search: { view: kind, item: key }, replace: true });
+    setEditing(null);
+    setTaskDraft(null);
     setError(null);
   };
   const save = (next: Settings) => {
@@ -316,26 +318,29 @@ export function FactoryFloor() {
           <p className="ff-caption">Station assignments are manual. Active threads start in Development. Other threads start in Backlog.</p>
         </section>
         {selection && <aside className="ff-panel">
-          <button className="ff-close" aria-label="Close inspector" onClick={() => setSelection(null)}>×</button>
+          <button className="ff-close" aria-label="Close inspector" onClick={() => {
+            void router.navigate({ to: "/factory", search: { view: undefined, item: undefined }, replace: true });
+            setEditing(null);
+          }}>×</button>
           {project && <>
             <div className="ff-eyebrow">PROJECT HEADQUARTERS</div>
             <h2><ProjectFavicon project={project} className="size-7" />{project.title}</h2>
             <p className="ff-muted ff-path">{project.workspaceRoot}</p>
-            {editing ? <FactoryProjectEditor key={project.key} project={project} profile={profile}
-              onCancel={() => setEditing(false)}
+            {editing === project.key ? <FactoryProjectEditor key={project.key} project={project} profile={profile}
+              onCancel={() => setEditing(null)}
               onSaved={(nextProfile) => {
                 const saved = save({ ...settings, profiles: { ...settings.profiles, [project.key]: nextProfile } });
-                if (saved) setEditing(false);
+                if (saved) setEditing(null);
                 return saved;
               }} /> : <>
               {FIELDS.map(([key, label]) => <section className="ff-section" key={key}>
                 <h3>{label}</h3><p>{profile[key] || "Use repository instructions."}</p>
               </section>)}
-              <button onClick={() => setEditing(true)}>Edit project</button>
+              <button onClick={() => setEditing(project.key)}>Edit project</button>
               <section className="ff-section">
                 <h3>Start a task</h3>
                 <textarea aria-label="Task description" placeholder="Describe the work and acceptance criteria…" value={task}
-                  onChange={(event) => setTask(event.target.value)} rows={4} />
+                  onChange={(event) => setTaskDraft({ key: project.key, text: event.target.value })} rows={4} />
                 <button className="ff-primary" disabled={!task.trim() || opening} onClick={() => void start()}>
                   {opening ? "Opening…" : "Open worktree draft"}
                 </button>

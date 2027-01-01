@@ -278,6 +278,7 @@ import {
   useSidebarOutlines,
 } from "./sidebar/SidebarThreadGroup";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
+import { FactorySidebar } from "./sidebar/FactorySidebar";
 import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { restoreFocusOnThreadReenter } from "../lib/terminalFocus";
@@ -3870,7 +3871,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   return (
     <SidebarFolderDrop>
       <SidebarChromeHeader isElectron={isElectron} />
-      <SidebarContent
+      {routeUtilityPathname === "/factory" ? <FactorySidebar /> : <SidebarContent
         ref={sidebarContentRef}
         className={cn(
           "min-h-full",
@@ -4596,7 +4597,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             </DndContext>
           ) : null}
         </SidebarGroup>
-      </SidebarContent>
+      </SidebarContent>}
       <SidebarChromeFooter isElectron={isElectron} />
     </SidebarFolderDrop>
   );

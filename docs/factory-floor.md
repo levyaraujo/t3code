@@ -14,6 +14,10 @@ Select a headquarters and choose **Edit project** to change its name, logo, goal
 
 The map fills the available workspace width. The inspector opens over the map and can be closed with its close button.
 
+## Factory sidebar
+
+On the Factory floor, the sidebar shows project counts, active work, pending approvals and user input. Select a project to open its headquarters or select a thread to open it in T3. The standard thread sidebar returns when you leave the factory. Counts reflect the threads currently loaded by T3.
+
 ## Factory map
 
 The map uses the projects and visible threads already loaded by T3 Code. Select a station to inspect its threads or select a project to edit its local goals, architecture, design principles, business rules and validation commands. The project panel can open a worktree draft with this guidance in the composer.
