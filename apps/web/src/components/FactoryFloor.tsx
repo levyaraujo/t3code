@@ -8,6 +8,8 @@ import { useState, type KeyboardEvent } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { FactoryProjectWizard } from "./FactoryProjectWizard";
+import { FactoryProjectEditor, FACTORY_PROFILE_FIELDS, type FactoryProfile } from "./FactoryProjectEditor";
+import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 
@@ -20,13 +22,7 @@ const STATIONS = [
   { id: "release", name: "Release", x: 1026, y: 212, description: "Delivery" },
 ] as const;
 type Station = (typeof STATIONS)[number]["id"];
-type Profile = {
-  goals: string;
-  architecture: string;
-  design: string;
-  rules: string;
-  checks: string;
-};
+type Profile = FactoryProfile;
 type Settings = {
   profiles: Record<string, Profile>;
   stages: Record<string, Station>;
@@ -38,13 +34,7 @@ const EMPTY_PROFILE: Profile = {
   rules: "",
   checks: "",
 };
-const FIELDS = [
-  ["goals", "Product goals"],
-  ["architecture", "Architecture"],
-  ["design", "Design principles"],
-  ["rules", "Business rules"],
-  ["checks", "Validation commands"],
-] as const;
+const FIELDS = FACTORY_PROFILE_FIELDS;
 const COLORS = ["#a78bfa", "#5ca3fa", "#39d6a0", "#45c8df", "#e47aaa", "#f6a34b"];
 const STORAGE_KEY = "factory-floor:settings:v1";
 
@@ -138,7 +128,7 @@ function Building({ x, y, station }: { x: number; y: number; station: Station })
   </g>;
 }
 function FactoryMap({ projects, threads, settings, selected, onStation, onProject }: {
-  projects: ReadonlyArray<{ key: string; title: string; color: string }>;
+  projects: ReadonlyArray<{ key: string; title: string; color: string; iconProject: ProjectFaviconProject }>;
   threads: ReadonlyArray<EnvironmentThreadShell>;
   settings: Settings;
   selected: string | null;
@@ -190,6 +180,9 @@ function FactoryMap({ projects, threads, settings, selected, onStation, onProjec
           <Platform x={x} y={y} w={73} d={30} />
           <Box x={x} y={y-5} w={30} d={14} h={29} color={project.color} />
           <Box x={x} y={y-31} w={15} d={7} h={9} color={project.color} />
+          <foreignObject x={x-13} y={y-60} width={26} height={26} className="ff-map-logo">
+            <div><ProjectFavicon project={project.iconProject} className="size-6" /></div>
+          </foreignObject>
           <text x={x} y={y+49} textAnchor="middle" fill="#e4e7eb" fontSize="13" fontWeight="600">{project.title.slice(0, 22)}</text>
         </g>;
       })}
@@ -207,7 +200,6 @@ export function FactoryFloor() {
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(false);
   const [creatingProject, setCreatingProject] = useState(false);
-  const [draft, setDraft] = useState<Profile>(EMPTY_PROFILE);
   const [task, setTask] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
@@ -215,6 +207,7 @@ export function FactoryFloor() {
     ...project,
     key: projectKey(project.environmentId, project.id),
     color: COLORS[index % COLORS.length]!,
+    iconProject: project,
   }));
   const visibleProjects = indexed.filter((project) => filter === "all" || project.key === filter);
   const visibleKeys = new Set(visibleProjects.map((project) => project.key));
@@ -326,23 +319,19 @@ export function FactoryFloor() {
           <button className="ff-close" aria-label="Close inspector" onClick={() => setSelection(null)}>×</button>
           {project && <>
             <div className="ff-eyebrow">PROJECT HEADQUARTERS</div>
-            <h2><span className="ff-dot" style={{ background: project.color }} />{project.title}</h2>
+            <h2><ProjectFavicon project={project} className="size-7" />{project.title}</h2>
             <p className="ff-muted ff-path">{project.workspaceRoot}</p>
-            {editing ? <>
-              {FIELDS.map(([key, label]) => <label className="ff-field" key={key}>{label}
-                <textarea value={draft[key]} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} rows={3} />
-              </label>)}
-              <div className="ff-actions">
-                <button className="ff-primary" onClick={() => {
-                  if (save({ ...settings, profiles: { ...settings.profiles, [project.key]: draft } })) setEditing(false);
-                }}>Save guidance</button>
-                <button onClick={() => setEditing(false)}>Cancel</button>
-              </div>
-            </> : <>
+            {editing ? <FactoryProjectEditor key={project.key} project={project} profile={profile}
+              onCancel={() => setEditing(false)}
+              onSaved={(nextProfile) => {
+                const saved = save({ ...settings, profiles: { ...settings.profiles, [project.key]: nextProfile } });
+                if (saved) setEditing(false);
+                return saved;
+              }} /> : <>
               {FIELDS.map(([key, label]) => <section className="ff-section" key={key}>
                 <h3>{label}</h3><p>{profile[key] || "Use repository instructions."}</p>
               </section>)}
-              <button onClick={() => { setDraft({ ...profile }); setEditing(true); }}>Edit project guidance</button>
+              <button onClick={() => setEditing(true)}>Edit project</button>
               <section className="ff-section">
                 <h3>Start a task</h3>
                 <textarea aria-label="Task description" placeholder="Describe the work and acceptance criteria…" value={task}
@@ -385,7 +374,7 @@ export function FactoryFloor() {
 }
 
 const FACTORY_CSS = `
-.ff-root{min-height:100%;background:#111315;color:#e5e7eb;font-family:Inter,system-ui,sans-serif;padding:24px;overflow:auto;color-scheme:dark}
+.ff-root{box-sizing:border-box;flex:1 1 0%;width:100%;min-width:0;max-width:none;height:100dvh;min-height:0;background:#111315;color:#e5e7eb;font-family:Inter,system-ui,sans-serif;padding:24px;overflow:auto;color-scheme:dark}
 .ff-root *{box-sizing:border-box}
 .ff-header,.ff-controls,.ff-metrics,.ff-actions,.ff-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ff-header{justify-content:space-between;margin-bottom:18px}
@@ -401,8 +390,8 @@ const FACTORY_CSS = `
 .ff-metrics{margin-bottom:16px;color:#aeb5bd;font-size:13px}
 .ff-metrics>span,.ff-metrics>button{padding:7px 11px;background:#1b1e21;border:1px solid #343a40;border-radius:20px}
 .ff-metrics b{color:#f2f4f6;margin-right:3px}
-.ff-body{display:flex;align-items:flex-start;gap:16px}
-.ff-canvas{min-width:0;flex:1;border:1px solid #353a40;border-radius:15px;background:#141719;overflow:hidden}
+.ff-body{display:block;position:relative;width:100%;min-width:0}
+.ff-canvas{width:100%;min-width:0;border:1px solid #353a40;border-radius:15px;background:#141719;overflow:hidden}
 .ff-map{width:100%;height:auto;display:block}
 .ff-hit{cursor:pointer}
 .ff-hit:hover>polygon:first-child,.ff-hit:focus-visible>polygon:first-child{stroke:#f6a34b;stroke-width:2px}
@@ -411,7 +400,7 @@ const FACTORY_CSS = `
 .ff-dot{width:9px;height:9px;display:inline-block;border-radius:3px;flex:none}
 .ff-caption,.ff-muted{color:#a3abb5;font-size:12px;line-height:1.5}
 .ff-caption,.ff-empty{margin:0;padding:0 16px 14px}
-.ff-panel{width:340px;max-width:100%;flex:none;position:relative;background:#1a1d20;border:1px solid #353a40;border-radius:15px;padding:20px;max-height:calc(100vh - 110px);overflow:auto}
+.ff-panel{width:min(390px,100%);max-width:100%;position:absolute;right:0;top:0;z-index:2;box-shadow:0 12px 40px #0008;background:#1a1d20;border:1px solid #353a40;border-radius:15px;padding:20px;max-height:calc(100dvh - 170px);overflow:auto}
 .ff-panel>.ff-eyebrow{padding-right:25px}
 .ff-root .ff-close{position:absolute;right:12px;top:12px;padding:2px 9px;font-size:21px}
 .ff-section{border-top:1px solid #343a40;margin-top:16px;padding-top:14px}
@@ -429,5 +418,10 @@ const FACTORY_CSS = `
 .ff-wizard::backdrop{background:rgba(0,0,0,.7)}
 .ff-wizard input{padding:9px;width:100%}
 .ff-wizard .ff-actions{justify-content:flex-end;margin-top:18px}
-@media(max-width:900px){.ff-body{flex-direction:column}.ff-panel{width:100%;max-height:none}.ff-canvas{width:100%}.ff-root{padding:14px}}
+.ff-map-logo{pointer-events:none;overflow:visible}
+.ff-map-logo>div{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:6px;background:#202428}
+.ff-logo-preview,.ff-editor .ff-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ff-logo-preview{margin:8px 0 12px}
+.ff-upload-preview{width:36px;height:36px;object-fit:contain;border-radius:6px}
+@media(max-width:900px){.ff-panel{width:min(390px,100%);max-height:calc(100dvh - 170px)}.ff-root{padding:14px}}
 `;

@@ -8,6 +8,12 @@ Select **New project**, choose a connected environment, and complete the product
 
 The generated repository contains `AGENTS.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `DESIGN.md`, `BUSINESS_RULES.md`, `AGENT_ROLES.md`, `VALIDATION.md`, and `factory.json`. Agents can read these files from the repository. Edit the files in the repository to share changes across devices. The factory inspector's local guidance is a separate browser setting and can be edited there as well.
 
+## Edit a project
+
+Select a headquarters and choose **Edit project** to change its name, logo, goals, architecture, design principles, rules and validation commands. Choose an image already in the repository, upload a PNG, JPEG, WebP, SVG or ICO up to 2 MB, or restore automatic repository icon discovery. Uploads are written to the project folder when saved and require filesystem write permission. Project name and icon changes are registered in T3. Factory guidance edits remain local to the browser.
+
+The map fills the available workspace width. The inspector opens over the map and can be closed with its close button.
+
 ## Factory map
 
 The map uses the projects and visible threads already loaded by T3 Code. Select a station to inspect its threads or select a project to edit its local goals, architecture, design principles, business rules and validation commands. The project panel can open a worktree draft with this guidance in the composer.
