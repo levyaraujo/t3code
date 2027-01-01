@@ -16,7 +16,7 @@ The map fills the available workspace width. The inspector opens over the map an
 
 ## Factory sidebar
 
-On the Factory floor, the sidebar shows project counts, active work, pending approvals and user input. Select a project to open its headquarters or select a thread to open it in T3. The standard thread sidebar returns when you leave the factory. Counts reflect the threads currently loaded by T3.
+On the Factory floor, the sidebar shows project counts, active work, pending approvals and user input. Select a project to open its headquarters or select a thread to open it in T3. The standard thread sidebar returns when you leave the factory. Counts reflect the threads currently loaded by T3. The sidebar previews five pending or active threads per section. Project inspectors prioritize pending requests and active work. Other threads are available in a collapsed history with search and pagination.
 
 ## Factory map
 

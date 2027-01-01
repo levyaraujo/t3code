@@ -190,6 +190,44 @@ function FactoryMap({ projects, threads, settings, selected, onStation, onProjec
   );
 }
 
+function FactoryThreadList({ items, projects, onSelect }: {
+  items: ReadonlyArray<EnvironmentThreadShell>;
+  projects: ReadonlyArray<{ key: string; title: string; color: string }>;
+  onSelect: (key: string) => void;
+}) {
+  const [browsing, setBrowsing] = useState(false);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(15);
+  const sorted = items.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  const matches = browsing
+    ? sorted.filter((item) => item.title.toLowerCase().includes(query.trim().toLowerCase()))
+    : sorted;
+  const shown = matches.slice(0, browsing ? limit : 5);
+  return (
+    <div className="ff-list">
+      {items.length === 0 && <p className="ff-muted">No threads here yet.</p>}
+      {browsing && <input aria-label="Search threads" placeholder="Search threads…" value={query}
+        onChange={(event) => { setQuery(event.target.value); setLimit(15); }} />}
+      {browsing && matches.length === 0 && <p className="ff-muted">No matching threads.</p>}
+      {shown.map((item) => {
+        const project = projects.find((p) => p.key === projectKey(item.environmentId, item.projectId));
+        return (
+          <button key={threadKey(item)} className="ff-list-item" onClick={() => onSelect(threadKey(item))}>
+            <span className="ff-dot" style={{ background: project?.color }} />
+            <span><strong>{item.title}</strong><small>{project?.title ?? "Project"}</small></span>
+            {(item.hasPendingApprovals || item.hasPendingUserInput) && <span className="ff-alert">Needs you</span>}
+          </button>
+        );
+      })}
+      {!browsing && items.length > 5 && <button onClick={() => setBrowsing(true)}>Search and browse all {items.length}</button>}
+      {browsing && <>
+        {matches.length > limit && <button onClick={() => setLimit(limit + 15)}>Load more</button>}
+        <button onClick={() => { setBrowsing(false); setQuery(""); setLimit(15); }}>Show less</button>
+      </>}
+    </div>
+  );
+}
+
 export function FactoryFloor() {
   const projects = useProjects().filter((project) => !project.archivedAt && !project.isScratch);
   const threads = useVisibleThreadShells().filter((thread) => !thread.archivedAt);
@@ -261,16 +299,17 @@ export function FactoryFloor() {
     }
   };
   const threadList = (items: ReadonlyArray<EnvironmentThreadShell>) => (
-    <div className="ff-list">
-      {items.length === 0 && <p className="ff-muted">No threads here yet.</p>}
-      {items.map((item) => (
-        <button key={threadKey(item)} className="ff-list-item" onClick={() => select("thread", threadKey(item))}>
-          <span className="ff-dot" style={{ background: indexed.find((p) => p.key === projectKey(item.environmentId, item.projectId))?.color }} />
-          <span><strong>{item.title}</strong><small>{indexed.find((p) => p.key === projectKey(item.environmentId, item.projectId))?.title ?? "Project"}</small></span>
-          {(item.hasPendingApprovals || item.hasPendingUserInput) && <span className="ff-alert">Needs you</span>}
-        </button>
-      ))}
-    </div>
+    <FactoryThreadList key={selection?.kind + ":" + selection?.key} items={items} projects={indexed} onSelect={(key) => select("thread", key)} />
+  );
+  const projectThreads = project
+    ? visibleThreads.filter((item) => projectKey(item.environmentId, item.projectId) === project.key)
+    : [];
+  const projectAttention = projectThreads.filter((item) => item.hasPendingApprovals || item.hasPendingUserInput);
+  const projectActive = projectThreads.filter((item) =>
+    threadRuntimeIsActive(item.runtime) && !item.hasPendingApprovals && !item.hasPendingUserInput,
+  );
+  const projectOther = projectThreads.filter((item) =>
+    !threadRuntimeIsActive(item.runtime) && !item.hasPendingApprovals && !item.hasPendingUserInput,
   );
   return (
     <main className="ff-root">
@@ -346,9 +385,24 @@ export function FactoryFloor() {
                 </button>
                 <p className="ff-muted">Opens a T3 draft with this guidance. Review and send it in the composer.</p>
               </section>
-              <section className="ff-section"><h3>Project threads</h3>
-                {threadList(visibleThreads.filter((item) => projectKey(item.environmentId, item.projectId) === project.key))}
+              <section className="ff-section"><h3>Current work</h3>
+                {projectAttention.length === 0 && projectActive.length === 0
+                  ? <p className="ff-muted">No active work or pending requests.</p>
+                  : <>
+                    {projectAttention.length > 0 && <>
+                      <p className="ff-alert">Needs attention · {projectAttention.length}</p>
+                      {threadList(projectAttention)}
+                    </>}
+                    {projectActive.length > 0 && <>
+                      <p className="ff-muted">Active · {projectActive.length}</p>
+                      {threadList(projectActive)}
+                    </>}
+                  </>}
               </section>
+              {projectOther.length > 0 && <details className="ff-section">
+                <summary>Browse other threads ({projectOther.length})</summary>
+                {threadList(projectOther)}
+              </details>}
             </>}
           </>}
           {station && <>
@@ -416,6 +470,8 @@ const FACTORY_CSS = `
 .ff-root .ff-primary{background:#f6a34b;color:#171717;border-color:#f6a34b;font-weight:650}
 .ff-root .ff-primary:hover:not(:disabled),.ff-root .ff-primary:active:not(:disabled){background:#ffb86b;color:#171717;border-color:#ffb86b}
 .ff-list{display:grid;gap:7px;margin:12px 0}
+.ff-list input{width:100%;padding:8px;font-size:13px}
+.ff-section summary{cursor:pointer;font-size:13px;font-weight:600;color:#b8c0ca}
 .ff-root .ff-list-item{display:flex;align-items:center;text-align:left;gap:9px;width:100%;padding:10px}
 .ff-list-item strong,.ff-list-item small{display:block;overflow-wrap:anywhere}
 .ff-list-item small{color:#a3abb5;margin-top:3px}

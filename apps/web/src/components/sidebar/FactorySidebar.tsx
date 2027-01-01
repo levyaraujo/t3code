@@ -2,6 +2,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { threadRuntimeIsActive, type EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ActivityIcon, AlertCircleIcon, FactoryIcon, FolderIcon } from "lucide-react";
+import { useState } from "react";
 
 import { useProjects, useVisibleThreadShells } from "../../state/entities";
 import { buildThreadRouteParams } from "../../threadRoutes";
@@ -27,6 +28,8 @@ export function FactorySidebar() {
   const navigate = useNavigate();
   const { view, item } = useSearch({ from: "/_chat/factory" });
   const { isMobile, setOpenMobile } = useSidebarMobile();
+  const [showAttention, setShowAttention] = useState(false);
+  const [showActive, setShowActive] = useState(false);
   const projects = useProjects().filter((project) => !project.archivedAt && !project.isScratch);
   const projectKeys = new Set(projects.map((project) => projectKey(project.environmentId, project.id)));
   const threads = useVisibleThreadShells().filter((thread) =>
@@ -107,16 +110,22 @@ export function FactorySidebar() {
           <AlertCircleIcon className="size-3.5" /> Needs attention
         </div>
         <SidebarMenu>
-          {attention.length ? threadRows(attention) : <li className="px-2 py-1 text-xs text-muted-foreground">No pending requests</li>}
+          {attention.length ? threadRows(showAttention ? attention : attention.slice(0, 5)) : <li className="px-2 py-1 text-xs text-muted-foreground">No pending requests</li>}
         </SidebarMenu>
+        {attention.length > 5 && <button className="px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowAttention(!showAttention)}>
+          {showAttention ? "Show less" : "Show more"}
+        </button>}
       </SidebarGroup>
       <SidebarGroup>
         <div className="flex items-center gap-1.5 px-2 pb-1 text-xs font-semibold text-muted-foreground">
           <ActivityIcon className="size-3.5" /> Active work
         </div>
         <SidebarMenu>
-          {activeWithoutAttention.length ? threadRows(activeWithoutAttention) : <li className="px-2 py-1 text-xs text-muted-foreground">No other active threads</li>}
+          {activeWithoutAttention.length ? threadRows(showActive ? activeWithoutAttention : activeWithoutAttention.slice(0, 5)) : <li className="px-2 py-1 text-xs text-muted-foreground">No other active threads</li>}
         </SidebarMenu>
+        {activeWithoutAttention.length > 5 && <button className="px-2 py-1 text-left text-xs text-muted-foreground hover:text-foreground" onClick={() => setShowActive(!showActive)}>
+          {showActive ? "Show less" : "Show more"}
+        </button>}
       </SidebarGroup>
     </SidebarContent>
   );
