@@ -7,6 +7,9 @@ import { useRouter, useSearch } from "@tanstack/react-router";
 import { useState, type KeyboardEvent } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { isElectron } from "../env";
+import { WorkspacePageHeader } from "./WorkspacePageHeader";
+import { SidebarTrigger } from "./ui/sidebar";
 import { FactoryProjectWizard } from "./FactoryProjectWizard";
 import { FactoryProjectEditor, FACTORY_PROFILE_FIELDS, type FactoryProfile } from "./FactoryProjectEditor";
 import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
@@ -314,6 +317,10 @@ export function FactoryFloor() {
   return (
     <main className="ff-root">
       <style>{FACTORY_CSS}</style>
+      {isElectron && <WorkspacePageHeader electron className="ff-desktop-titlebar">
+        <SidebarTrigger aria-label="Toggle sidebar" className="[-webkit-app-region:no-drag]" />
+        <span className="ff-desktop-title">Company / Factory floor</span>
+      </WorkspacePageHeader>}
       <header className="ff-header">
         <div><div className="ff-eyebrow">COMPANY OPERATIONS</div><h1>Factory floor</h1></div>
         <div className="ff-controls">
@@ -436,6 +443,9 @@ const FACTORY_CSS = `
 .ff-root{box-sizing:border-box;flex:1 1 0%;width:100%;min-width:0;max-width:none;height:100dvh;min-height:0;background:#111315;color:#e5e7eb;font-family:Inter,system-ui,sans-serif;padding:24px;overflow:auto;color-scheme:dark}
 .ff-root *{box-sizing:border-box}
 .ff-header,.ff-controls,.ff-metrics,.ff-actions,.ff-legend{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ff-desktop-titlebar{position:sticky;top:0;z-index:3;margin:-24px -24px 20px;background:#111315;border-bottom:1px solid #353a40}
+.ff-desktop-title{font-size:13px;font-weight:600;color:#c3c9d1}
+.ff-root .ff-desktop-titlebar button{background:transparent;border:0;padding:6px}
 .ff-header{justify-content:space-between;margin-bottom:18px}
 .ff-eyebrow{color:#a0a8b3;font-size:10px;letter-spacing:.16em;font-weight:700}
 .ff-root h1{font-size:30px;letter-spacing:-.045em;margin:4px 0 0;font-weight:650}
@@ -485,5 +495,5 @@ const FACTORY_CSS = `
 .ff-logo-preview,.ff-editor .ff-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ff-logo-preview{margin:8px 0 12px}
 .ff-upload-preview{width:36px;height:36px;object-fit:contain;border-radius:6px}
-@media(max-width:900px){.ff-panel{width:min(390px,100%);max-height:calc(100dvh - 170px)}.ff-root{padding:14px}}
+@media(max-width:900px){.ff-panel{width:min(390px,100%);max-height:calc(100dvh - 170px)}.ff-root{padding:14px}.ff-desktop-titlebar{margin:-14px -14px 14px}}
 `;

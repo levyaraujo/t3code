@@ -5,6 +5,7 @@ import {
   SettingsIcon,
   GiftIcon,
   FactoryIcon,
+  MessagesSquareIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -244,7 +245,7 @@ function SidebarUtilityItem({
   );
 }
 
-const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+const SidebarUtilityMenu = memo(function SidebarUtilityMenu({ isElectron }: { isElectron: boolean }) {
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -252,6 +253,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnUtilityPage = useLocation({
     select: (location) => isSidebarUtilityPage(location.pathname),
   });
+  const isFactory = useLocation({ select: (location) => /^\/factory\/?$/.test(location.pathname) });
   const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
   const isWrappedUnopened = useWrappedUnopened();
   const pullRequestsSupported = usePullRequestsSupported();
@@ -290,6 +292,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/factory" });
   };
 
+  const handleThreadsClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/", search: { view: "threads" }, replace: true });
+  };
+
   const handleWrappedClick = () => {
     closeMobileSidebar();
     void navigate({ to: "/wrapped" });
@@ -303,7 +310,7 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   return (
     // Keep room for undo and updates at the minimum sidebar width.
     <SidebarMenu className="flex-row items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
-      {isOnUtilityPage ? (
+      {isOnUtilityPage && !(isElectron && isFactory) ? (
         <SidebarMenuItem className="min-w-0 flex-1">
           <SidebarMenuButton onClick={handleBackClick}>
             <ArrowLeftIcon />
@@ -314,11 +321,19 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
         </SidebarMenuItem>
       ) : (
         <>
-          <SidebarUtilityItem
-            icon={<FactoryIcon />}
-            label={gt`Factory floor`}
-            onClick={handleFactoryClick}
-          />
+          {isElectron && isFactory ? (
+            <SidebarUtilityItem
+              icon={<MessagesSquareIcon />}
+              label={gt`Threads`}
+              onClick={handleThreadsClick}
+            />
+          ) : (
+            <SidebarUtilityItem
+              icon={<FactoryIcon />}
+              label={gt`Factory floor`}
+              onClick={handleFactoryClick}
+            />
+          )}
           <SidebarUtilityItem
             icon={
               <>
@@ -392,7 +407,7 @@ export const SidebarChromeFooter = memo(function SidebarChromeFooter({
         <SidebarUpdateArchitectureWarning />
       </div>
       <div className={cn(isElectron && "drag-region")}>
-        <SidebarUtilityMenu />
+        <SidebarUtilityMenu isElectron={isElectron} />
       </div>
     </SidebarFooter>
   );
