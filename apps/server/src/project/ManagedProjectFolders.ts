@@ -1,6 +1,6 @@
 import { CommandId, ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { GitCommandError, type GitManagerServiceError } from "@t3tools/contracts/git";
-import type { ProjectScript } from "@t3tools/contracts/project";
+import type { FactoryProjectBrief, ProjectScript } from "@t3tools/contracts/project";
 import { VcsProcessSpawnError } from "@t3tools/contracts/vcs";
 import { foldLatinDiacritics, newProjectFolderName } from "@t3tools/shared/path";
 import * as Cause from "effect/Cause";
@@ -25,6 +25,7 @@ import * as CommandReceiptStore from "../orchestration-v2/CommandReceiptStore.ts
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProjectService from "./ProjectService.ts";
+import { factoryProjectFiles } from "./FactoryProjectScaffold.ts";
 
 export class ScratchUnavailableError extends Schema.TaggedError<ScratchUnavailableError>()(
   "ScratchUnavailableError",
@@ -134,6 +135,7 @@ export class ManagedProjectFolders extends Context.Service<
     /** Removes failed/cancelled creations' folders only while no project owns them. */
     readonly createNamedProject: (input: {
       readonly name: string;
+      readonly brief?: FactoryProjectBrief;
       readonly scripts?: readonly ProjectScript[];
     }) => Effect.Effect<
       {
@@ -545,6 +547,7 @@ const make = Effect.gen(function* () {
   const scaffoldRepository = Effect.fn("ManagedProjectFolders.scaffoldRepository")(function* (
     cwd: string,
     name: string,
+    brief?: FactoryProjectBrief,
   ) {
     const branch =
       (yield* git
@@ -562,12 +565,18 @@ const make = Effect.gen(function* () {
       path.join(cwd, "assets", "icon.svg"),
       namedProjectIconSvg(name),
     );
+    const factoryFiles = brief === undefined ? [] : factoryProjectFiles(name, brief);
+    yield* Effect.forEach(
+      factoryFiles,
+      (file) => fileSystem.writeFileString(path.join(cwd, file.path), file.contents),
+      { concurrency: 1 },
+    );
     // Force explicit filenames so global ignore rules cannot drop them, and keep
     // core.safecrlf=true from refusing the LF files under CRLF conversion.
     yield* git.execute({
       operation: "ManagedProjectFolders.add",
       cwd,
-      args: ["-c", "core.safecrlf=false", "add", "--force", "--", "README.md", "assets/icon.svg"],
+      args: ["-c", "core.safecrlf=false", "add", "--force", "--", "README.md", "assets/icon.svg", ...factoryFiles.map((file) => file.path)],
       timeoutMs: 10_000,
     });
     return yield* git
@@ -594,7 +603,7 @@ const make = Effect.gen(function* () {
       .remove(workspaceRoot, { recursive: true })
       .pipe(Effect.ignoreCause);
     const prepared = yield* Effect.all([
-      scaffoldRepository(workspaceRoot, input.name).pipe(
+      scaffoldRepository(workspaceRoot, input.name, input.brief).pipe(
         Effect.mapError((cause) => new NamedProjectFolderError({ folder: workspaceRoot, cause })),
       ),
       random

@@ -7,6 +7,7 @@ import { useRouter } from "@tanstack/react-router";
 import { useState, type KeyboardEvent } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
+import { FactoryProjectWizard } from "./FactoryProjectWizard";
 import { useProjects, useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 
@@ -205,6 +206,7 @@ export function FactoryFloor() {
   const [selection, setSelection] = useState<{ kind: "project" | "station" | "thread"; key: string } | null>(null);
   const [filter, setFilter] = useState("all");
   const [editing, setEditing] = useState(false);
+  const [creatingProject, setCreatingProject] = useState(false);
   const [draft, setDraft] = useState<Profile>(EMPTY_PROFILE);
   const [task, setTask] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -285,9 +287,23 @@ export function FactoryFloor() {
             <option value="all">All projects</option>
             {indexed.map((item) => <option key={item.key} value={item.key}>{item.title}</option>)}
           </select>
+          <button className="ff-primary" onClick={() => setCreatingProject(true)}>New project</button>
           <button onClick={() => select("station", "backlog")}>Browse work</button>
         </div>
       </header>
+      {creatingProject && <FactoryProjectWizard onClose={() => setCreatingProject(false)}
+        onCreated={(environmentId, projectId, brief) => {
+          const key = projectKey(environmentId, projectId);
+          save({ ...settings, profiles: { ...settings.profiles, [key]: {
+            goals: [brief.description, brief.audience, brief.goals].filter(Boolean).join("\n\n"),
+            architecture: brief.architecture, design: brief.design,
+            rules: [brief.rules, brief.agents].filter(Boolean).join("\n\n"),
+            checks: brief.checks,
+          } } });
+          setCreatingProject(false);
+          setFilter("all");
+          select("project", key);
+        }} />}
       <div className="ff-metrics">
         <span><b>{visibleProjects.length}</b> projects</span>
         <span><b>{active.length}</b> active threads</span>
@@ -298,7 +314,7 @@ export function FactoryFloor() {
           <FactoryMap projects={visibleProjects} threads={visibleThreads} settings={settings}
             selected={selection?.kind === "station" ? selection.key : null}
             onStation={(id) => select("station", id)} onProject={(key) => select("project", key)} />
-          {visibleProjects.length === 0 && <p className="ff-empty">Add a project in T3 Code to create its headquarters.</p>}
+          {visibleProjects.length === 0 && <p className="ff-empty">Create a project to add its headquarters to the factory.</p>}
           <div className="ff-legend">
             {visibleProjects.map((item) => <button key={item.key} onClick={() => select("project", item.key)}>
               <span className="ff-dot" style={{ background: item.color }} />{item.title}
@@ -377,7 +393,7 @@ const FACTORY_CSS = `
 .ff-root h1{font-size:30px;letter-spacing:-.045em;margin:4px 0 0;font-weight:650}
 .ff-root h2{font-size:23px;letter-spacing:-.035em;margin:8px 0;display:flex;align-items:center;gap:9px}
 .ff-root h3{font-size:13px;font-weight:650;margin:0 0 6px}
-.ff-root button,.ff-root select,.ff-root textarea{font:inherit;color:inherit;background:#202428;border:1px solid #3b4148;border-radius:8px}
+.ff-root button,.ff-root select,.ff-root textarea,.ff-root input{font:inherit;color:inherit;background:#202428;border:1px solid #3b4148;border-radius:8px}
 .ff-root button,.ff-root select{padding:8px 12px;cursor:pointer;font-size:13px}
 .ff-root button:hover,.ff-root select:hover{border-color:#82909d;background:#292e33}
 .ff-root button:focus-visible,.ff-root select:focus-visible,.ff-root textarea:focus-visible,.ff-hit:focus-visible{outline:2px solid #f6a34b;outline-offset:3px}
@@ -409,5 +425,9 @@ const FACTORY_CSS = `
 .ff-list-item strong,.ff-list-item small{display:block;overflow-wrap:anywhere}
 .ff-list-item small{color:#a3abb5;margin-top:3px}
 .ff-alert{color:#ffb46a;font-size:12px}
+.ff-wizard{position:fixed;inset:0;margin:auto;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:24px;background:#1a1d20;color:#e5e7eb;border:1px solid #444b53;border-radius:16px}
+.ff-wizard::backdrop{background:rgba(0,0,0,.7)}
+.ff-wizard input{padding:9px;width:100%}
+.ff-wizard .ff-actions{justify-content:flex-end;margin-top:18px}
 @media(max-width:900px){.ff-body{flex-direction:column}.ff-panel{width:100%;max-height:none}.ff-canvas{width:100%}.ff-root{padding:14px}}
 `;

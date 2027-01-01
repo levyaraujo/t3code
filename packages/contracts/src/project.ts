@@ -585,8 +585,22 @@ export const ProjectEnsureScratchResult = Schema.Struct({
 });
 export type ProjectEnsureScratchResult = typeof ProjectEnsureScratchResult.Type;
 
+/** Project-specific guidance written into the repository when a factory project is created. */
+export const FactoryProjectBrief = Schema.Struct({
+  description: Schema.String.check(Schema.isMaxLength(16000)),
+  audience: Schema.String.check(Schema.isMaxLength(16000)),
+  goals: Schema.String.check(Schema.isMaxLength(16000)),
+  architecture: Schema.String.check(Schema.isMaxLength(16000)),
+  design: Schema.String.check(Schema.isMaxLength(16000)),
+  rules: Schema.String.check(Schema.isMaxLength(16000)),
+  agents: Schema.String.check(Schema.isMaxLength(16000)),
+  checks: Schema.String.check(Schema.isMaxLength(16000)),
+});
+export type FactoryProjectBrief = typeof FactoryProjectBrief.Type;
+
 export const ProjectCreateNewInput = Schema.Struct({
   name: TrimmedNonEmptyString.check(Schema.isMaxLength(200)),
+  brief: Schema.optionalKey(FactoryProjectBrief),
 });
 export type ProjectCreateNewInput = typeof ProjectCreateNewInput.Type;
 

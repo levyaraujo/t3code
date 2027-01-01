@@ -2,11 +2,19 @@
 
 Open **Factory floor** from the sidebar or navigate to `/factory`.
 
-The map uses the projects and visible threads already loaded by T3 Code. Select a station to inspect its threads or select a project to edit its goals, architecture, design principles, business rules and validation commands. The project panel can open a worktree draft with this guidance in the composer.
+## Create a project
+
+Select **New project**, choose a connected environment, and complete the product, architecture, design, and agent guidance steps. Review and create the project. T3 creates a managed folder and initializes Git on that environment. It attempts an initial commit and registers the project in T3. Git identity must be configured for the commit to succeed. No remote repository is published.
+
+The generated repository contains `AGENTS.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `DESIGN.md`, `BUSINESS_RULES.md`, `AGENT_ROLES.md`, `VALIDATION.md`, and `factory.json`. Agents can read these files from the repository. Edit the files in the repository to share changes across devices. The factory inspector's local guidance is a separate browser setting and can be edited there as well.
+
+## Factory map
+
+The map uses the projects and visible threads already loaded by T3 Code. Select a station to inspect its threads or select a project to edit its local goals, architecture, design principles, business rules and validation commands. The project panel can open a worktree draft with this guidance in the composer.
 
 ## Local development
 
-Follow [the development runbook](operations/00_development.md). Install Vite+ and the pinned Node version, then run from the repository root.
+Follow the [development runbook](operations/00_development.md). Install [Vite+](https://viteplus.dev/guide/) and open a new terminal so `vp` is on PATH. The project declares its Node version in `package.json`.
 
 ```sh
 git clone https://github.com/levyaraujo/t3code.git
@@ -16,13 +24,13 @@ vp i
 vp run dev
 ```
 
-Open the pairing URL printed by the dev runner. Select Factory floor in the sidebar. Use an isolated development home as described in the runbook if needed. The development runner can seed a worktree's local state. Use `--no-seed` to avoid that.
+If you already cloned the repository, start with `cd` to its directory. Open the pairing URL printed by the dev runner. Select Factory floor in the sidebar. See the runbook for isolated development homes and `--no-seed`.
 
 ## Manual checks
 
-1. Add or select two T3 projects and open each headquarters.
-2. Save different guidance for each project and reload the page.
-3. Open a task draft from one project and check the composer contains only that project's guidance. Review the draft before sending.
+1. Select **New project**, enter distinct product, architecture, design and agent guidance, then create it.
+2. Verify the project appears on the map and its folder contains the generated files. Check the Git commit or any Git identity warning.
+3. Create a second project with different guidance. Open each headquarters and check that its task draft contains its own guidance.
 4. Select a thread and change its station. Verify it moves to that station and opens in the normal thread view.
 5. Check the attention count against threads with pending approvals or user input.
 
@@ -30,8 +38,9 @@ Open the pairing URL printed by the dev runner. Select Factory floor in the side
 
 ```sh
 vp run check:changed
+vp test run apps/server/src/project/FactoryProjectScaffold.test.ts
 ```
 
 ## Current scope
 
-Guidance and manual station assignments are stored in the current browser's local storage. They do not sync across devices. Active threads default to Development and other threads default to Backlog until manually assigned. The map does not yet derive CI, review or deployment status from external services. Existing threads are not automatically rewritten with project guidance. Repository instructions remain the source of truth for other agent sessions.
+Inspector guidance and manual station assignments are stored in the current browser's local storage. They do not sync across devices. Generated project files live on the selected environment. Active threads default to Development and other threads default to Backlog until manually assigned. The map does not yet derive CI, review or deployment status from external services. Existing threads are not automatically rewritten with project guidance.
