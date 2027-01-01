@@ -409,6 +409,7 @@ const FACTORY_CSS = `
 .ff-field{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:600}
 .ff-root textarea{resize:vertical;display:block;width:100%;padding:9px;margin-bottom:8px;font-size:13px;line-height:1.5}
 .ff-root .ff-primary{background:#f6a34b;color:#171717;border-color:#f6a34b;font-weight:650}
+.ff-root .ff-primary:hover:not(:disabled),.ff-root .ff-primary:active:not(:disabled){background:#ffb86b;color:#171717;border-color:#ffb86b}
 .ff-list{display:grid;gap:7px;margin:12px 0}
 .ff-root .ff-list-item{display:flex;align-items:center;text-align:left;gap:9px;width:100%;padding:10px}
 .ff-list-item strong,.ff-list-item small{display:block;overflow-wrap:anywhere}
