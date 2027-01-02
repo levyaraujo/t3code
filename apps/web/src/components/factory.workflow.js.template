@@ -1,0 +1,100 @@
+// Install this reviewed definition on the T3 server that owns this checkout.
+// Keep models, role scopes and hook paths under review. Never put credentials here.
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { homedir } from "node:os";
+import { join } from "node:path";
+const cfg = __FACTORY_CONFIG__;
+const run = promisify(execFile);
+const { workflow, agent, ask, step, title, stop } = T3;
+const read = (name, operation) => step(name, { returns: Schema.String }, Effect.tryPromise(operation));
+const git = async (...args) => (await run("git", args, {cwd:cfg.root,timeout:30000,maxBuffer:8388608})).stdout.trim();
+const checkpoint = (name, question, data) => Effect.gen(function*(){
+  const answer = yield* ask(name,{title:question,choices:["Approve","Hold"],data});
+  return Option.isSome(answer) && answer.value.choice==="Approve";
+});
+const role = (name, baseRef, brief, returns) => {
+  const spec = cfg.roles[name];
+  return agent(name,{
+    project:cfg.root, workspace:{type:"worktree",baseRef,startFromOrigin:false},
+    runtimeMode:"approval-required", ...(spec.model ? {model:spec.model}:{}),
+    title:cfg.name+" · "+name, returns,
+    brief:[spec.prompt,cfg.instructions,brief,"Use t3_submit_output to return the requested result. Do not publish, access credentials, or deploy."].join("\n\n"),
+  });
+};
+export default workflow(cfg.name, {
+  version:cfg.version,concurrency:1,returns:Schema.Json,
+  payload:Schema.Struct({request:Schema.String,criteria:Schema.String,release:Schema.Boolean}),
+},Effect.fn(function*(input){
+  if(!input.request.trim()) return yield* stop("Request required");
+  yield* title(input.request.slice(0,120));
+  const base=yield* read("base",()=>git("rev-parse","HEAD"));
+  const plan=yield* role("Planner",base,JSON.stringify(input),Schema.Struct({
+    criteria:Schema.String,plan:Schema.String,highRisk:Schema.Boolean,
+  }));
+  if(!plan.value.criteria.trim()) return yield* stop("Missing acceptance criteria");
+  const sensitive=new RegExp(cfg.riskPattern,"i");
+  const change=JSON.stringify({input,plan:plan.value});
+  const risk=input.release || plan.value.highRisk || sensitive.test(change);
+  if(risk && !(yield* checkpoint("scope","Approve the high-risk plan?",plan.value))) return yield* stop("Scope held");
+  const built=yield* role("Implementer",base,change+"\nCommit changes in this worktree and return the full commit SHA.",Schema.Struct({sha:Schema.String}));
+  const sha=built.value.sha;
+  if(!/^[a-f0-9]{40}$/.test(sha) || sha===base) return yield* stop("Invalid candidate");
+  const diff=yield* read("diff",async()=>{
+    await git("merge-base","--is-ancestor",base,sha);
+    await git("diff","--check",base,sha);
+    const paths=await git("diff","--name-only","--no-renames",base,sha);
+    const changes=await git("diff","--no-ext-diff","--no-textconv","--unified=0",base,sha);
+    return JSON.stringify({paths,highRisk:sensitive.test(changes)||changes.split("\n").length>500});
+  });
+  const {paths,highRisk}=JSON.parse(diff);
+  if(!paths) return yield* stop("Empty candidate");
+  const verdict=Schema.Struct({pass:Schema.Boolean,highRisk:Schema.Boolean,findings:Schema.String});
+  const context=change+"\nInspect git diff "+base+" "+sha+". Do not edit.\n"+paths;
+  const review=yield* role("Reviewer",sha,context,verdict);
+  const audit=yield* role("Auditor",sha,context,verdict);
+  if(!review.value.pass || !audit.value.pass){
+    yield* ask("findings",{title:"Review failed. Triage findings before a new run.",choices:["Acknowledge"],data:{sha,review:review.value,audit:audit.value}});
+    return yield* stop("Failed review");
+  }
+  if((risk || highRisk || sensitive.test(paths) || review.value.highRisk || audit.value.highRisk || paths.split("\n").length>20)
+    && !(yield* checkpoint("diff-review","Approve this exact diff?",{base,sha,paths,review:review.value,audit:audit.value}))) return yield* stop("Diff held");
+
+  // Hooks live outside agent worktrees. They receive immutable input and must be idempotent.
+  const hook=(name,artifact="")=>read(name,async()=>{
+    try {
+      const {stdout}=await run(join(homedir(),".t3","factory-hooks",cfg.name,name),[cfg.root,base,sha,artifact],{
+        timeout:900000,maxBuffer:200000,env:{PATH:process.env.PATH,HOME:homedir(),FACTORY_STAGE:name},
+      });
+      const evidence=stdout.trim();
+      if(!evidence || evidence.length>4000) throw new Error("Expected a short evidence reference");
+      return evidence;
+    } catch {
+      if(name==="telemetry")return "telemetry unavailable";
+      throw new Error("Missing or failed trusted check: "+name);
+    }
+  });
+  const evidence={};
+  for(const check of cfg.checks) evidence[check]=yield* hook(check);
+  const artifact=yield* hook("build");
+  if(!input.release) return {base,sha,artifact,evidence};
+  if(!(yield* checkpoint("stage","Stage the verified artifact?",{sha,artifact,evidence}))) return yield* stop("Staging held");
+  const staged=yield* hook("stage",artifact);
+  const health=yield* hook("smoke",artifact);
+  if(health!=="healthy") return yield* stop("Staging failed smoke checks");
+  if(!(yield* checkpoint("production","Release to production?",{sha,artifact,staged,health}))) return yield* stop("Production held");
+  const currentBase=yield* read("base-before-deploy",()=>git("rev-parse","HEAD"));
+  if(currentBase!==base) return yield* stop("Stale base. Revalidate against the current revision.");
+  const deployed=yield* hook("deploy",artifact);
+  const telemetry=yield* hook("telemetry",artifact);
+  if(telemetry!=="healthy"){
+    const incident={sha,artifact,deployed,telemetry};
+    if(yield* checkpoint("incident","Unhealthy release. Roll back?",incident)){
+      const rollback=yield* hook("rollback",artifact);
+      yield* ask("postmortem",{title:"Record the incident and follow-up work",choices:["Acknowledge"],data:{...incident,rollback}});
+      return {incident,rollback};
+    }
+    return yield* stop("Incident held for manual intervention");
+  }
+  return {base,sha,artifact,evidence,deployed,telemetry};
+}));

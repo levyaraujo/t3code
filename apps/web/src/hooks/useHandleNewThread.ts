@@ -116,6 +116,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       environmentSelection?: "manual";
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      requireApproval?: boolean;
       /**
        * Opens the project's draft for this thread group, which joins the group when sent. It is
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
@@ -207,7 +208,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     const projectDefaultModelSelection = fallbackResolution.fallback
       ? fallbackResolution.selection
       : configuredDefaultModelSelection;
-    const defaultRuntimeMode = projectSettings.settings.defaultRuntimeMode;
+    const defaultRuntimeMode = options?.requireApproval ? "approval-required" : projectSettings.settings.defaultRuntimeMode;
     const resolveModelSelectionOverride = (destinationDraftId: DraftId) =>
       resolveNewThreadModelSelectionOverride({
         projectDefaultSelection: projectDefaultModelSelection ?? null,
