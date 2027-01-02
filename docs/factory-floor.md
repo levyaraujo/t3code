@@ -1,62 +1,48 @@
 # Factory floor
 
-Open **Factory floor** from the sidebar or navigate to `/factory`.
+Open **Factory floor** in the T3 sidebar or go to `/factory`. The Electron home route opens the floor. **Threads** returns to standard T3. A direct thread link still opens that thread.
 
-## Create a project
+## Company and project boundaries
 
-Select **New project**, choose a connected environment, and complete the product, architecture, design, and agent guidance steps. Review and create the project. T3 creates a managed folder and initializes Git on that environment. It attempts an initial commit and registers the project in T3. Git identity must be configured for the commit to succeed. No remote repository is published.
+Use the company name to rename the first workspace, edit its Markdown wiki, or add a company. Keep company goals, decisions, incident lessons and shared guardrails here. Register owners, skills, MCP servers and access policies. Store identifiers only. Never store credentials, customer data or production logs in these fields.
 
-The generated repository contains `AGENTS.md`, `PRODUCT.md`, `ARCHITECTURE.md`, `DESIGN.md`, `BUSINESS_RULES.md`, `AGENT_ROLES.md`, `VALIDATION.md`, and `factory.json`. Agents can read these files from the repository. Edit the files in the repository to share changes across devices. The factory inspector's local guidance is a separate browser setting and can be edited there as well.
+One company can contain multiple independent projects. For example, put Graxa and a second application in the same company. Each project has a separate product brief, architecture, design principles, guardrails, agent instructions, test standards and commands. The profile key includes both environment ID and project ID. New projects belong to the selected company. Existing unassigned projects appear in the first workspace. Projects can be moved from their inspector.
 
-## Edit a project
+Company membership, wiki, local guidance and manual assignments are client-local organizational features. They do not restrict access to the underlying T3 server. Use separate authenticated environments and provider accounts for separate trust boundaries. Registry entries document policy. They cannot provision secret storage or enforce permissions. Review exported company.json in a private repository, then import and save it on each client that needs it. Wiki inclusion in prompts is opt-in. A copied workflow definition contains a snapshot of the selected context and registry.
 
-Select a headquarters and choose **Edit project** to change its name, logo, goals, architecture, design principles, rules and validation commands. Choose an image already in the repository, upload a PNG, JPEG, WebP, SVG or ICO up to 2 MB, or restore automatic repository icon discovery. Uploads are written to the project folder when saved and require filesystem write permission. Project name and icon changes are registered in T3. Factory guidance edits remain local to the browser.
+## Working on the floor
 
-The map fills the available workspace width. The inspector opens over the map and can be closed with its close button.
+- **Project settings** or **Stock and tools** opens the project list, project filter and creation wizard. Select a project to edit it, use its repo logo or upload one. A logo upload writes a new file to the repository. Project title and icon are saved by T3.
+- **New project** initializes a managed local Git repo on the selected server. Its first commit includes AGENTS.md, PRODUCT.md, ARCHITECTURE.md, DESIGN.md, BUSINESS_RULES.md, AGENT_ROLES.md, VALIDATION.md and factory.json. If commands are supplied, review and import them from t3.json in T3 Project actions. No remote is published. Configure a Git identity for the initial commit.
+- Set a non-interactive test command with frozen dependencies, a fixed seed, isolated fixtures and controlled time. Enter the actual startup command for each project. Do not paste secrets. Commands saved through the editor use T3 project actions and require settings permission. These actions do not run on worktree creation. Review changes to factory.json and the corresponding Markdown files in Git to share them. Importing guidance does not execute or install commands.
+- **New chat** or **New task** opens intake. Select a source, request and acceptance criteria. Selecting Issue loads up to 20 open issues for that project through the configured T3 tracker, which can consume API quota. Check the title and URL before sharing. Planner can draft missing criteria. A specialist draft opens in the T3 composer for review. It cannot enforce the workflow gates.
+- The floor shows loaded active, pending or explicitly assigned work and live factory runs. Idle conversations stay searchable via **/** or project history. Assign a regular thread to a station or clear it. Workflow stations follow reported steps. Issues counts local assignments, independently of the external issue board. Clean is a manual station and never deletes a checkout.
+- **Needs you** opens pending approvals, questions, proposed plans and paused runs under the current filters. Review each in its source thread or workflow. Queue shows waiting workflows and queued threads. The histogram counts latest updates per visible item in half-hour buckets, not completed tasks. Waiting time approximates time since last update. Fuel and Machines show reported data from one project environment. A dash means unavailable. Devices counts connected environments.
 
-## macOS and desktop
+## Versioned orchestration
 
-The Electron app opens Factory floor when launched at its home URL. Use the Threads button in the factory sidebar to return to the standard thread home. Direct links to threads and the web home remain available.
+1. Choose a default model for the project. Enable **Settings → Labs → Workflows** on its T3 server. Review [T3 Workflows](user/workflows.md) before installing executable code.
+2. In Work intake, expand **Set up and run with T3 Workflows**. Review the generated source, including its absolute project root, role prompts, models, risk pattern and hooks. Commit it in a private infrastructure repository. Increment version on changes and retain old definitions while their runs are active. Install the reviewed definition under Workflows → Definitions on the owning server.
+3. Install trusted, executable hooks outside agent checkouts in `~/.t3/factory-hooks/<workflow-name>/`. Each receives four arguments consisting of checkout path, base SHA, candidate SHA and artifact reference (empty until built). The hook must verify the exact candidate in an isolated runner. Return exit code zero and one short, non-secret evidence reference on success. Missing hooks or failed checks block delivery. Steps may replay after interruption, so use idempotent operations.
+4. Required verification hooks are `unit`, `integration`, `security`, `secrets`, `dependencies`, `contracts`, `browser` and `build`. Configure the contract hook to validate dependent repositories and the browser hook to retain screenshot/video evidence. Return an immutable artifact ID from build. The project profile is guidance, never executable CI configuration.
+5. Copy the generated POSIX start command to the server after review. It runs paid agents and can persist request text in shell history. The planner, implementer, reviewer and auditor use separate worktrees. The workflow validates commit ancestry and whitespace and checks review verdicts before invoking checks. High-risk changes require individual decisions. This heuristic can miss risks. Enforce protected branches, role separation and deployment authorization externally.
+6. Release is off by default. When requested, configure `stage`, `smoke`, `deploy`, `telemetry` and `rollback` hooks. Smoke and telemetry must return exactly `healthy` on success. Require independent server-side approval controls. Pin staging, production and rollback to the same artifact, and store the previous version externally. Telemetry failure prompts a rollback decision. Record incident lessons in the wiki. There is no continuous monitoring after the run.
 
-Run `vp run dev:desktop` for development or `vp run dist:desktop:dmg:arm64` for an unsigned Apple Silicon installer. The installer is written to `release/`. Rebuild and install the new artifact to update a previously installed app.
+Worktrees isolate file changes only. Use separate sandboxed workers with least-privilege identities, no access to host configuration or deployment credentials, and a separate protected delivery system. Use T3 run history to inspect decisions and evidence. This setup does not provide a tamper-proof audit log.
 
-## Factory sidebar
+## Local verification
 
-On the Factory floor, the sidebar shows project counts, active work, pending approvals and user input. Select a project to open its headquarters or select a thread to open it in T3. The standard thread sidebar returns when you leave the factory. Counts reflect the threads currently loaded by T3. The sidebar previews five pending or active threads per section. Project inspectors prioritize pending requests and active work. Other threads are available in a collapsed history with search and pagination.
-
-## Factory map
-
-The map uses the projects and visible threads already loaded by T3 Code. Select a station to inspect its threads or select a project to edit its local goals, architecture, design principles, business rules and validation commands. The project panel can open a worktree draft with this guidance in the composer.
-
-## Local development
-
-Follow the [development runbook](operations/00_development.md). Install [Vite+](https://viteplus.dev/guide/) and open a new terminal so `vp` is on PATH. The project declares its Node version in `package.json`.
+With a clean checkout and [Vite+](https://viteplus.dev/guide/) installed, run the following on Apple Silicon.
 
 ```sh
-git clone https://github.com/levyaraujo/t3code.git
-cd t3code
 git switch factory/factory-floor
+git pull --ff-only origin factory/factory-floor
 vp i
-vp run dev
+vp test run apps/server/src/project/FactoryProjectScaffold.test.ts apps/web/src/components/factoryPolicy.test.ts
+node apps/server/scripts/test-factory-workflow.mjs
+vp run dev:desktop
 ```
 
-If you already cloned the repository, start with `cd` to its directory. Open the pairing URL printed by the dev runner. Select Factory floor in the sidebar. See the runbook for isolated development homes and `--no-seed`.
+For a local installer run `vp run dist:desktop:dmg:arm64` and open the new artifact under `release/`. The installed app is not updated by pulling source changes.
 
-## Manual checks
-
-1. Select **New project**, enter distinct product, architecture, design and agent guidance, then create it.
-2. Verify the project appears on the map and its folder contains the generated files. Check the Git commit or any Git identity warning.
-3. Create a second project with different guidance. Open each headquarters and check that its task draft contains its own guidance.
-4. Select a thread and change its station. Verify it moves to that station and opens in the normal thread view.
-5. Check the attention count against threads with pending approvals or user input.
-
-## Validation
-
-```sh
-vp run check:changed
-vp test run apps/server/src/project/FactoryProjectScaffold.test.ts
-```
-
-## Current scope
-
-Inspector guidance and manual station assignments are stored in the current browser's local storage. They do not sync across devices. Generated project files live on the selected environment. Active threads default to Development and other threads default to Backlog until manually assigned. The map does not yet derive CI, review or deployment status from external services. Existing threads are not automatically rewritten with project guidance.
+Create two projects with different test commands. Verify company switching, project filters, attention, command import and that each draft includes only the intended project's guidance. Use a disposable environment to test the workflow with a failed check and a denied approval before connecting delivery services.

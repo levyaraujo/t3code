@@ -3,6 +3,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { AuthFilesystemWriteScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
+import { useEnvironments } from "../state/environments";
+import { useProjectScriptSettings } from "./settings/useProjectScriptSettings";
 import { randomUUID } from "../lib/utils";
 
 import { refreshProjectFaviconUrl } from "../state/assets";
@@ -14,6 +16,11 @@ import { ProjectFavicon } from "./ProjectFavicon";
 import { ProjectFaviconPickerDialog } from "./settings/ProjectFaviconPickerDialog";
 
 export type FactoryProfile = {
+  description: string;
+  audience: string;
+  agents: string;
+  run: string;
+  test: string;
   goals: string;
   architecture: string;
   design: string;
@@ -22,11 +29,16 @@ export type FactoryProfile = {
 };
 
 export const FACTORY_PROFILE_FIELDS = [
+  ["description", "Description"],
+  ["audience", "Target audience"],
   ["goals", "Product goals"],
   ["architecture", "Architecture"],
   ["design", "Design principles"],
-  ["rules", "Business rules and agent instructions"],
-  ["checks", "Validation commands"],
+  ["rules", "Guardrails and business rules"],
+  ["agents","Agent instructions"],
+  ["checks", "Test standards and validation"],
+  ["run","Run project command"],
+  ["test","Deterministic test command"],
 ] as const;
 
 type LogoChoice =
@@ -76,6 +88,10 @@ export function FactoryProjectEditor(props: {
   const fileInput = useRef<HTMLInputElement>(null);
   const canUpdate = useEnvironmentScope(project.environmentId, AuthOrchestrationOperateScope);
   const canWriteFiles = useEnvironmentScope(project.environmentId, AuthFilesystemWriteScope);
+  const config = useEnvironments().environments.find(e => e.environmentId === project.environmentId)?.serverConfig;
+  const actions = useProjectScriptSettings(config ? [{
+    environmentId: project.environmentId, settings: config.settings, keybindings: config.keybindings, project
+  }] : []);
   const update = useOrchestrationCommand(projectEnvironment.update, { reportFailure: false });
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
 
@@ -119,6 +135,24 @@ export function FactoryProjectEditor(props: {
         faviconPath = logo.path;
       } else if (logo.kind === "automatic") {
         faviconPath = null;
+      }
+      const changed = (["run","test"] as const).filter(field => profile[field].trim() !== props.profile[field].trim());
+      if (changed.length) {
+        const saved = await actions.persist(current => {
+          const scripts = [...current];
+          for (const field of changed) {
+            const command = profile[field].trim();
+            const id = "factory-" + field + "-" + project.id;
+            const existing = scripts.findIndex(script => script.id === id);
+            if (existing !== -1) scripts.splice(existing, 1);
+            if (command) scripts.push({
+              id, command, name: field === "run" ? "Run project" : "Run tests",
+              icon: field === "run" ? "play" : "test", runOnWorktreeCreate: false,
+            });
+          }
+          return scripts;
+        });
+        if (saved._tag === "Failure") throw commandError(saved);
       }
       const result = await update({
         environmentId: project.environmentId,
@@ -172,10 +206,10 @@ export function FactoryProjectEditor(props: {
       </section>
       {FACTORY_PROFILE_FIELDS.map(([key, label]) => (
         <label className="ff-field" key={key}>{label}
-          <textarea value={profile[key]} rows={3} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
+          <textarea maxLength={16000} value={profile[key]} rows={3} onChange={(event) => setProfile({ ...profile, [key]: event.target.value })} />
         </label>
       ))}
-      <p className="ff-muted">Factory guidance is saved on this device. Repository instructions can also be edited in the repo.</p>
+      <p className="ff-muted">Changed commands become manual T3 project actions. Guidance is local until exported and committed. Keep secrets out of these fields.</p>
       {error && <p role="alert" className="ff-alert">{error}</p>}
       {!canUpdate && <p className="ff-alert">Project editing permission is required.</p>}
       <div className="ff-actions">

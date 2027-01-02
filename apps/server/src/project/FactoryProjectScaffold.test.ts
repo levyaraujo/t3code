@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 
-import { factoryProjectFiles } from "./FactoryProjectScaffold.ts";
+import { factoryProjectFiles, factoryScripts } from "./FactoryProjectScaffold.ts";
 
 it("creates independent project guidance at fixed paths", () => {
   const brief = {
@@ -29,4 +29,16 @@ it("keeps user input out of file paths", () => {
   const files = factoryProjectFiles("../example", brief);
   assert.isTrue(files.every((file) => !file.path.includes("/")));
   assert.include(files.find((file) => file.path === "PRODUCT.md")!.contents, "../../outside");
+});
+
+it("registers only explicit commands and never auto-runs them", () => {
+  const brief = {description:"",audience:"",goals:"",architecture:"",design:"",rules:"",agents:"",checks:"Requires a clean database"};
+  assert.deepEqual(factoryScripts(brief), []);
+  const configured = { ...brief, run: "make dev", test: "make test-ci" };
+  const scripts = factoryScripts(configured);
+  assert.deepEqual(scripts.map(s => s.command), ["make dev", "make test-ci"]);
+  assert.isTrue(scripts.every(s => !s.runOnWorktreeCreate && !s.runOnSettle));
+  const files = factoryProjectFiles("Test", configured);
+  assert.deepEqual(JSON.parse(files.find(f => f.path === "t3.json")!.contents), {scripts});
+  assert.include(files.find(f => f.path === "VALIDATION.md")!.contents, "make test-ci");
 });

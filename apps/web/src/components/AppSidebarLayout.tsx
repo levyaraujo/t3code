@@ -432,7 +432,7 @@ function SidebarControl({ showSidebar }: { readonly showSidebar: boolean }) {
 
 export function AppSidebarLayout({
   children,
-  showSidebar = true,
+  showSidebar: requestedSidebar = true,
 }: {
   children: ReactNode;
   showSidebar?: boolean;
@@ -447,6 +447,7 @@ export function AppSidebarLayout({
   // The rendered route, not the location: a navigation moves the location one commit before
   // its route renders, and suppressing from there rendered the outgoing thread once more.
   const renderedPathname = useMatches({ select: (matches) => matches.at(-1)?.pathname ?? "" });
+  const showSidebar = requestedSidebar && renderedPathname !== "/factory";
   const panelAnimationsSuppressed = usePanelNavigationSuppression(
     renderedPathname,
     panelAnimationsActive,

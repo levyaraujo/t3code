@@ -1,10 +1,12 @@
-import type { FactoryProjectBrief } from "@t3tools/contracts/project";
+import type { FactoryProjectBrief, ProjectScript } from "@t3tools/contracts/project";
 
 /** Fixed paths only. User guidance is content, never a path or a shell command. */
 export function factoryProjectFiles(name: string, brief: FactoryProjectBrief) {
   const section = (title: string, content: string) =>
     "# " + title + "\n\n" + (content.trim() || "To be defined.") + "\n";
+  const scripts = factoryScripts(brief);
   return [
+    ...(scripts.length ? [{ path: "t3.json", contents: JSON.stringify({ scripts }, null, 2) + "\n" }] : []),
     {
       path: "AGENTS.md",
       contents: [
@@ -27,7 +29,14 @@ export function factoryProjectFiles(name: string, brief: FactoryProjectBrief) {
     { path: "DESIGN.md", contents: section("Design principles", brief.design) },
     { path: "BUSINESS_RULES.md", contents: section("Business rules", brief.rules) },
     { path: "AGENT_ROLES.md", contents: section("Agent roles and instructions", brief.agents) },
-    { path: "VALIDATION.md", contents: section("Validation", brief.checks) },
+    { path: "VALIDATION.md", contents: section("Validation", [brief.checks, "## Run project", brief.run || "To be defined.", "## Run tests", brief.test || "To be defined."].join("\n\n")) },
     { path: "factory.json", contents: JSON.stringify({ version: 1, name, ...brief }, null, 2) + "\n" },
   ];
+}
+
+export function factoryScripts(brief: FactoryProjectBrief) {
+  const scripts: Omit<ProjectScript, "id">[] = [];
+  if (brief.run?.trim()) scripts.push({ name: "Run project", icon: "play", command: brief.run.trim(), runOnWorktreeCreate: false });
+  if (brief.test?.trim()) scripts.push({ name: "Run tests", icon: "test", command: brief.test.trim(), runOnWorktreeCreate: false });
+  return scripts;
 }

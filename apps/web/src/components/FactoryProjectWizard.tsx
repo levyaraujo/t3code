@@ -11,7 +11,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 
 const EMPTY_BRIEF: FactoryProjectBrief = {
   description: "", audience: "", goals: "", architecture: "",
-  design: "", rules: "", agents: "", checks: "",
+  design: "", rules: "", agents: "Planner defines acceptance criteria. Implementer adds regression tests. Reviewer checks architecture. Auditor checks security and rollback.", checks: "", run: "", test: "",
 };
 
 const STEPS = [
@@ -20,10 +20,11 @@ const STEPS = [
   ] },
   { title: "Architecture and design", fields: [
     ["architecture", "Architecture, stack and modules"], ["design", "Design principles"],
-    ["rules", "Business rules"],
+    ["rules", "Guardrails and business rules"],
   ] },
   { title: "Agents and validation", fields: [
-    ["agents", "Agent roles and instructions"], ["checks", "Validation commands and checks"],
+    ["agents", "Agent roles and instructions"], ["checks", "Test standards, fixtures and validation"],
+    ["run","Run project command"], ["test","Deterministic test command"],
   ] },
 ] as const;
 
@@ -99,13 +100,14 @@ export function FactoryProjectWizard(props: {
       </>}
       {current?.fields.map(([key, label]) => (
         <label className="ff-field" key={key}>{label}
-          <textarea value={brief[key]} maxLength={16000} rows={3}
+          <textarea value={brief[key] ?? ""} maxLength={16000} rows={3}
             onChange={(event) => setBrief((previous) => ({ ...previous, [key]: event.target.value }))} />
         </label>
       ))}
+      {step === 2 && <p className="ff-muted">Import commands from t3.json in Project actions. Use pinned tools, isolated fixtures and a non-interactive test command. Never paste credentials.</p>}
       {step === 3 && <>
         <p>Create <strong>{name}</strong> in the selected environment's managed projects folder.</p>
-        <p className="ff-muted">The repository will include AGENTS.md, product, architecture, design, business rules, agent roles, validation and factory.json.</p>
+        <p className="ff-muted">The repository will include AGENTS.md, product, architecture, design, business rules, agent roles, validation, factory.json and t3.json when commands are supplied.</p>
         <p className="ff-muted">An initial Git commit will be attempted. No remote repository is published.</p>
       </>}
       {step === 0 && environmentId !== null && !canCreate &&

@@ -587,6 +587,8 @@ export type ProjectEnsureScratchResult = typeof ProjectEnsureScratchResult.Type;
 
 /** Project-specific guidance written into the repository when a factory project is created. */
 export const FactoryProjectBrief = Schema.Struct({
+  run: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16000))),
+  test: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(16000))),
   description: Schema.String.check(Schema.isMaxLength(16000)),
   audience: Schema.String.check(Schema.isMaxLength(16000)),
   goals: Schema.String.check(Schema.isMaxLength(16000)),
