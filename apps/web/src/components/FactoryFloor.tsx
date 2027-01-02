@@ -7,13 +7,13 @@ import { useRouter, useSearch } from "@tanstack/react-router";
 import { useState,useRef,useEffect } from "react";
 
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
-import { isElectron } from "../env";
+import { projectKey, saveFactorySettings, useFactoryWorkspace, type Settings } from "./factorySettings";
 import {FactoryScene,stations,type Piece} from "./FactoryScene";
 import {FactoryIntake} from "./FactoryIntake";
 import {FactoryCompany} from "./FactoryCompany";
 import {FactoryProfileFile} from "./FactoryProfileFile";
 import {useFactoryTelemetry} from "./FactoryTelemetry";
-import {belongsTo,defaults,roles,roleNames,stageOf,type Company,type Role} from "./factoryPolicy";
+import {defaults,roles,roleNames,stageOf,type Role} from "./factoryPolicy";
 import {randomUUID} from "../lib/utils";
 import {Contrast,SlidersHorizontal,ChevronDown,BookOpen,PanelLeft} from "lucide-react";
 import {readIssueListPreferences} from "./issue/issueListPreferences";
@@ -22,7 +22,7 @@ import "./factory.css";
 import { FactoryProjectWizard } from "./FactoryProjectWizard";
 import { FactoryProjectEditor, FACTORY_PROFILE_FIELDS, type FactoryProfile } from "./FactoryProjectEditor";
 import { ProjectFavicon } from "./ProjectFavicon";
-import { useProjects, useVisibleThreadShells } from "../state/entities";
+import { useVisibleThreadShells } from "../state/entities";
 import { buildThreadRouteParams } from "../threadRoutes";
 
 const STATIONS=stations.map(([id,name])=>({id,name}));
@@ -31,13 +31,6 @@ function needs(item:EnvironmentThreadShell){
 }
 type Station = (typeof STATIONS)[number]["id"];
 type Profile = FactoryProfile;
-type Settings = {
-  companies:Record<string,Company>;
-  companyId:string;
-  assignments:Record<string,string>;
-  profiles: Record<string, Profile>;
-  stages: Record<string, Station>;
-};
 const EMPTY_PROFILE: Profile = { description:"",audience:"",agents:"",run:"",test:"",
   goals: "",
   architecture: "",
@@ -47,20 +40,6 @@ const EMPTY_PROFILE: Profile = { description:"",audience:"",agents:"",run:"",tes
 };
 const FIELDS = FACTORY_PROFILE_FIELDS;
 const COLORS = ["#a78bfa", "#5ca3fa", "#39d6a0", "#45c8df", "#e47aaa", "#f6a34b"];
-const STORAGE_KEY = "factory-floor:settings:v1";
-
-function readSettings(): Settings {
-  const initial={companies:{default:defaults},companyId:"default",assignments:{}};
-  try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}") as Partial<Settings>;
-    return { companies:value.companies??initial.companies,companyId:value.companyId??initial.companyId,assignments:value.assignments??{},profiles: value.profiles ?? {}, stages: value.stages ?? {} };
-  } catch {
-    return { ...initial,profiles: {}, stages: {} };
-  }
-}
-function projectKey(environmentId: string, projectId: string) {
-  return JSON.stringify([environmentId, projectId]);
-}
 function threadKey(thread: EnvironmentThreadShell) {
   return JSON.stringify([thread.environmentId, thread.id]);
 }
@@ -118,11 +97,10 @@ function FactoryThreadList({ items, projects, onSelect }: {
 }
 
 export function FactoryFloor() {
-  const projects = useProjects().filter((project) => !project.archivedAt && !project.isScratch);
+  const {settings,projects,company} = useFactoryWorkspace();
   const threads = useVisibleThreadShells().filter((thread) => !thread.archivedAt);
   const router = useRouter();
   const newThread = useNewThreadHandler();
-  const [settings, setSettings] = useState(readSettings);
   const { view, item } = useSearch({ from: "/_chat/factory" });
   const selection = view && item ? { kind: view, key: item } : null;
   const [filter, setFilter] = useState("all");
@@ -135,10 +113,10 @@ export function FactoryFloor() {
   const [fit,reset]=useState(0);
   const [light,theme]=useState(false);
   const [role,pick]=useState<Role>("Planner");
-  const [intake,compose]=useState(false);
+  const [intakeProject,compose]=useState<string | null>(null);
+  const intake = selection?.kind === "project" && selection.key === intakeProject;
   const [now,tick]=useState(Date.now);
   const input=useRef<HTMLInputElement>(null);
-  const company=settings.companies[settings.companyId]??defaults;
   useEffect(()=>{
     const timer=window.setInterval(()=>tick(Date.now()),30000);
     const key=(e:KeyboardEvent)=>{
@@ -151,13 +129,14 @@ export function FactoryFloor() {
   },[]);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  const indexed = projects.filter(p=>belongsTo(settings.assignments,projectKey(p.environmentId,p.id),settings.companyId)).map((project, index) => ({
+  const indexed = projects.map((project, index) => ({
     ...project,
     key: projectKey(project.environmentId, project.id),
     color: COLORS[index % COLORS.length]!,
 
   }));
-  const visibleProjects = indexed.filter((project) => filter === "all" || project.key === filter);
+  const selectedKey = selection?.kind === "project" ? selection.key : null;
+  const visibleProjects = indexed.filter((project) => filter === "all" || project.key === (selectedKey ?? filter));
   const visibleKeys = new Set(visibleProjects.map((project) => project.key));
   const visibleThreads = threads.filter((thread) => visibleKeys.has(projectKey(thread.environmentId, thread.projectId)));
   const project = selection?.kind === "project" ? indexed.find((item) => item.key === selection.key) : undefined;
@@ -207,13 +186,12 @@ export function FactoryFloor() {
   const select = (kind: "project" | "station" | "thread", key: string) => {
     void router.navigate({ to: "/factory", search: { view: kind, item: key }, replace: true });
     setEditing(null);
-    compose(false);
+    compose(null);
     setError(null);
   };
   const save = (next: Settings) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      setSettings(next);
+      saveFactorySettings(next);
       setError(null);
       return true;
     } catch {
@@ -255,9 +233,9 @@ export function FactoryFloor() {
   const projectActive=projectThreads.filter(t=>!needs(t)&&threadRuntimeIsActive(t.runtime));
   const projectOther=projectThreads.filter(t=>!needs(t)&&!threadRuntimeIsActive(t.runtime));
   const inspect=(key:string)=>select("station",key);
-  const close=()=>{void router.navigate({to:"/factory",search:{view:undefined,item:undefined},replace:true});setEditing(null);compose(false)};
+  const close=()=>{void router.navigate({to:"/factory",search:{view:undefined,item:undefined},replace:true});setEditing(null);compose(null)};
   const open=(id:string)=>id.startsWith("[")?select("project",id):inspect(id);
-  const chat=(key:string,specialist:Role)=>{select("project",key);pick(specialist);compose(true)};
+  const chat=(key:string,specialist:Role)=>{select("project",key);pick(specialist);compose(key)};
   const newChat=(specialist:Role)=>{
     pick(specialist);
     if(visibleProjects.length===1)chat(visibleProjects[0]!.key,specialist);
@@ -271,7 +249,7 @@ export function FactoryFloor() {
     if(save({...next,companyId:id})){setFilter("all");search("");close()}
   };
   return (
-    <main className={"ff-root"+(light?" fx-light":"")+(isElectron?" fx-desktop":"")}>
+    <main className={"ff-root"+(light?" fx-light":"")}>
       <header className="fx-bar">
         <button className="fx-brand" title="Company settings and wiki" onClick={()=>inspect("company")}><strong>{company.name}</strong><time>{new Date(now).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false})}</time></button>
         <button className="fx-attention" onClick={()=>inspect("attention")}>{count===1?"1 needs you":count+" need you"}{hasFilters?" · filtered":telemetry.unavailable?" · partial":""} <ChevronDown size={14}/></button>

@@ -1,6 +1,6 @@
 # Factory floor
 
-Open **Factory floor** in the T3 sidebar or go to `/factory`. The Electron home route opens the floor. **Threads** returns to standard T3. A direct thread link still opens that thread.
+Open **Factory floor** in the T3 sidebar or go to `/factory`. The desktop and web home routes open the floor with the usual collapsible T3 sidebar. The sidebar lists projects and active or pending threads for the selected company. The floor toolbar also counts workflow decisions and follows the search and project filters. **Threads** returns to standard T3. A direct thread link still opens that thread.
 
 ## Company and project boundaries
 
